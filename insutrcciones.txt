@@ -1,0 +1,4 @@
+
+
+
+poner esto; pip install ollama
