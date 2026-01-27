@@ -5,6 +5,7 @@ poner esto; pip install ollama
 Pon esto también, ROBERTO.
 pip install twilio
 pip install pyngrok
+ngrok http 5000
 
 
 ########################################################################################
