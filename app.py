@@ -93,6 +93,8 @@ def whatsapp_bot():
     if not respuesta:
         respuesta = responder_con_llama(mensaje_usuario)
 
+    respuesta = str(respuesta)  # garantiza que Twilio lo reciba
+
     # Guardar respuesta del bot
     guardar_mensaje(id_conv, "bot", respuesta)
 
