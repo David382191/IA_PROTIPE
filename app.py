@@ -41,12 +41,15 @@ def obtener_conversacion():
     cursor.close()
     conn.close()
     return id_conv
-##########################################################################3
+##########################################################################
 def guardar_mensaje(id_conv, remitente, contenido):
     conn = get_db()
     cursor = conn.cursor()
     cursor.execute(
-        "INSERT INTO MENSAJE (id_conversacion, remitente, contenido, fecha_hora) VALUES (%s, %s, %s, %s)",
+        """
+        INSERT INTO MENSAJE (id_conversacion, remitente, contenido, fecha_hora)
+        VALUES (%s, %s, %s, %s)
+        """,
         (id_conv, remitente, contenido, datetime.now())
     )
     conn.commit()
@@ -66,33 +69,36 @@ def buscar_palabra_clave(texto_usuario):
     return None
 
 # ---------------- Endpoint ---------------- #
-
 @app.route("/bot", methods=["POST"])
 def whatsapp_bot():
     mensaje_usuario = request.form.get("Body", "").strip()
+    numero_usuario = request.form.get("From", "")
+    nombre_usuario = request.form.get("ProfileName", "Desconocido")
+    
+    # Aquí obtienes la cedula del solicitante. 
+    # Si no la tienes, podrías usar el número de WhatsApp como "clave temporal"
+    cedula_solicitante = numero_usuario.replace("whatsapp:", "")  # ejemplo
 
-    # Obtener conversación
-    id_conv = obtener_conversacion()
+    # Guardar solicitante en la DB
+    guardar_solicitante(cedula_solicitante, nombre_usuario, numero_usuario)
 
-    # Guardar mensaje del usuario
+    # Crear nueva conversación
+    id_conv = obtener_conversacion(cedula_solicitante)
+
+    # Guardar mensaje
     guardar_mensaje(id_conv, "usuario", mensaje_usuario)
 
     # Buscar palabra clave
     respuesta = buscar_palabra_clave(mensaje_usuario)
-
-    # Si no hay palabra clave → IA
     if not respuesta:
         respuesta = responder_con_llama(mensaje_usuario)
 
     # Guardar respuesta del bot
     guardar_mensaje(id_conv, "bot", respuesta)
 
-    # Responder a Twilio
     resp = MessagingResponse()
     resp.message(respuesta)
-
     return str(resp)
-
 #############################################################################
 def responder_con_llama(texto):
     respuesta = ollama.chat(
@@ -102,6 +108,39 @@ def responder_con_llama(texto):
     # Para la versión reciente de Ollama
     return respuesta["message"]["content"]
 
+#############################################################################
+def guardar_solicitante(cedula, nombre, telefono):
+    conn = get_db()
+    cursor = conn.cursor()
+    
+    # Verifica si el solicitante ya existe
+    cursor.execute("SELECT cedula FROM solicitante WHERE cedula = %s", (cedula,))
+    if not cursor.fetchone():
+        # Insertar si no existe
+        cursor.execute(
+            "INSERT INTO solicitante (cedula, nombre, telefono) VALUES (%s, %s, %s)",
+            (cedula, nombre, telefono)
+        )
+        conn.commit()
+    
+    cursor.close()
+    conn.close()
+#############################################################################
+def obtener_conversacion(cedula_solicitante):
+    conn = get_db()
+    cursor = conn.cursor()
+
+    # Crear nueva conversación con fecha_inicio y cedula_solicitante
+    cursor.execute(
+        "INSERT INTO conversacion (fecha_inicio, cedula_solicitante) VALUES (%s, %s) RETURNING id_conversacion",
+        (datetime.now(), cedula_solicitante)
+    )
+    id_conv = cursor.fetchone()[0]
+    conn.commit()
+    
+    cursor.close()
+    conn.close()
+    return id_conv
 #############################################################################
 
 # ---------------- Ejecutar ---------------- #

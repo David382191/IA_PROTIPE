@@ -1,0 +1,40 @@
+@app.route("/bot", methods=["POST"])
+def whatsapp_bot():
+    mensaje_usuario = request.form.get("Body", "").strip()
+
+    # Obtener conversación
+    id_conv = obtener_conversacion()
+
+    # Guardar mensaje del usuario
+    guardar_mensaje(id_conv, "usuario", mensaje_usuario)
+
+    # Buscar palabra clave
+    respuesta = buscar_palabra_clave(mensaje_usuario)
+
+    # Si no hay palabra clave → IA
+    if not respuesta:
+        respuesta = responder_con_llama(mensaje_usuario)
+
+    # Guardar respuesta del bot
+    guardar_mensaje(id_conv, "bot", respuesta)
+
+    # Responder a Twilio
+    resp = MessagingResponse()
+    resp.message(respuesta)
+
+    return str(resp)
+
+
+
+
+
+    def guardar_mensaje(id_conv, remitente, contenido):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute(
+        "INSERT INTO MENSAJE (id_conversacion, remitente, contenido, fecha_hora) VALUES (%s, %s, %s, %s)",
+        (id_conv, remitente, contenido, datetime.now())
+    )
+    conn.commit()
+    cursor.close()
+    conn.close()
