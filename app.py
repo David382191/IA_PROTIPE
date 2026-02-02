@@ -8,7 +8,7 @@ import ollama
 
 app = Flask(__name__)
 
-# ---------------- Funciones ---------------- #
+# ---------------- Funciones ---------------- #A
 
 def get_db():
     try:
